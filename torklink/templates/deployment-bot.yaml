@@ -66,7 +66,7 @@ spec:
             - sh
             - -c
             - |
-              pip install --upgrade --break-system-packages yt-dlp
+              pip install --upgrade --break-system-packages "yt-dlp[default,curl-cffi]"
               if [ -f /etc/ytdlp/cookies.txt ]; then
                 cp /etc/ytdlp/cookies.txt /tmp/ytdlp-cookies.txt
               fi
