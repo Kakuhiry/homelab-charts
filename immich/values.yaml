@@ -135,5 +135,10 @@ hpa:
   # was tried and reverted the same day.
   targetCPUUtilizationPercentage: 70
 
-nodeSelector: {}
+# Pinned to egbp-nuc (2026-12-16) -- applies to server, postgres and redis.
+# Keeps Immich's CPU-bound work (thumbnails, video transcoding) off egbp,
+# whose fans spun up whenever the app was opened. Postgres's Longhorn volume
+# reattaches on whichever node it lands on, so it can move with the rest.
+nodeSelector:
+  kubernetes.io/hostname: egbp-nuc
 tolerations: []
