@@ -103,6 +103,11 @@ resources:
     limits:
       cpu: "3"
       memory: 3Gi
+      # One shared slot of egbp-nuc's iGPU (2026-12-16, see
+      # ../intel-gpu-plugin -shared-dev-num=2). The device plugin injects
+      # /dev/dri; turn on Admin -> Video Transcoding -> Hardware Acceleration
+      # (Quick Sync) in Immich to use it.
+      gpu.intel.com/i915: "1"
   postgres:
     requests:
       cpu: 100m

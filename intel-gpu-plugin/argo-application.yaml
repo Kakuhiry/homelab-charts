@@ -1,0 +1,36 @@
+# Intel GPU device plugin, straight from Intel's upstream kustomize overlay.
+# Previously created by hand (not tracked here); captured 2026-12-16 when GPU
+# sharing was added. Applied with kubectl like the other apps; sync is manual.
+#
+# -shared-dev-num=2: each physical GPU is advertised as 2 gpu.intel.com/i915
+# slots, so Jellyfin and Immich can both use egbp-nuc's iGPU (Iris Xe) for
+# transcoding. Slots are time-shared, not partitioned.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: intel-gpu-plugin
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/intel/intel-device-plugins-for-kubernetes.git
+    targetRevision: v0.30.0
+    path: deployments/gpu_plugin/overlays/nfd_labeled_nodes
+    kustomize:
+      images:
+        - intel/intel-gpu-plugin=intel/intel-gpu-plugin:0.30.0
+      patches:
+        - target:
+            kind: DaemonSet
+            name: intel-gpu-plugin
+          patch: |-
+            - op: add
+              path: /spec/template/spec/containers/0/args/-
+              value: -shared-dev-num=2
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      - Validate=false
