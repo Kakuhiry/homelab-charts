@@ -17,11 +17,14 @@ data:
   set-power.sh: |
     #!/bin/sh
     set -eu
-    rapl=/sys/class/powercap/intel-rapl:0
+    # Host sysfs via hostPath: the container's own /sys is read-only even
+    # when privileged.
+    sys=/host/sys
+    rapl=$sys/class/powercap/intel-rapl:0
     echo "$PL1_UW" > "$rapl/constraint_0_power_limit_uw"
     echo "$PL2_UW" > "$rapl/constraint_1_power_limit_uw"
-    echo "$NO_TURBO" > /sys/devices/system/cpu/intel_pstate/no_turbo
-    echo "$(date) PL1=$(cat $rapl/constraint_0_power_limit_uw) PL2=$(cat $rapl/constraint_1_power_limit_uw) no_turbo=$(cat /sys/devices/system/cpu/intel_pstate/no_turbo)"
+    echo "$NO_TURBO" > $sys/devices/system/cpu/intel_pstate/no_turbo
+    echo "$(date) PL1=$(cat $rapl/constraint_0_power_limit_uw) PL2=$(cat $rapl/constraint_1_power_limit_uw) no_turbo=$(cat $sys/devices/system/cpu/intel_pstate/no_turbo)"
 ---
 apiVersion: batch/v1
 kind: CronJob
@@ -59,10 +62,13 @@ spec:
                 limits: { cpu: 50m, memory: 16Mi }
               volumeMounts:
                 - { name: scripts, mountPath: /scripts }
+                - { name: host-sys, mountPath: /host/sys }
           volumes:
             - name: scripts
               configMap:
                 name: egbp-power
+            - name: host-sys
+              hostPath: { path: /sys, type: Directory }
 ---
 apiVersion: batch/v1
 kind: CronJob
@@ -100,7 +106,10 @@ spec:
                 limits: { cpu: 50m, memory: 16Mi }
               volumeMounts:
                 - { name: scripts, mountPath: /scripts }
+                - { name: host-sys, mountPath: /host/sys }
           volumes:
             - name: scripts
               configMap:
                 name: egbp-power
+            - name: host-sys
+              hostPath: { path: /sys, type: Directory }
