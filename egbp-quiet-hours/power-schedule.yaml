@@ -1,0 +1,106 @@
+# Night-time CPU power cap for egbp (Lenovo ThinkCentre Tiny, i5-8500T),
+# which sits somewhere noise wakes people up. Linux can't control this
+# model's fan (no fan/pwm in hwmon), so the only software lever is heat:
+# cap the package power and turn turbo off overnight.
+#
+#   night (23:00): PL1 = PL2 = 15 W, turbo off  -> max 2.1 GHz, ~4 W at idle
+#   day   (07:00): PL1 = 35 W, PL2 = 92 W, turbo on (the firmware defaults,
+#                  read live from intel-rapl:0 on 2026-12-16)
+#
+# sysfs settings don't survive a reboot, so a reboot during the night brings
+# back full power until the next 23:00 run. Times are in America/Santo_Domingo.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: egbp-power
+data:
+  set-power.sh: |
+    #!/bin/sh
+    set -eu
+    rapl=/sys/class/powercap/intel-rapl:0
+    echo "$PL1_UW" > "$rapl/constraint_0_power_limit_uw"
+    echo "$PL2_UW" > "$rapl/constraint_1_power_limit_uw"
+    echo "$NO_TURBO" > /sys/devices/system/cpu/intel_pstate/no_turbo
+    echo "$(date) PL1=$(cat $rapl/constraint_0_power_limit_uw) PL2=$(cat $rapl/constraint_1_power_limit_uw) no_turbo=$(cat /sys/devices/system/cpu/intel_pstate/no_turbo)"
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: egbp-power-night
+spec:
+  schedule: "0 23 * * *"
+  timeZone: America/Santo_Domingo
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      template:
+        spec:
+          restartPolicy: OnFailure
+          nodeSelector:
+            kubernetes.io/hostname: egbp
+          tolerations:
+            - operator: Exists
+          containers:
+            - name: set-power
+              image: busybox:1.36
+              command: ["/bin/sh", "/scripts/set-power.sh"]
+              env:
+                - { name: PL1_UW, value: "15000000" }
+                - { name: PL2_UW, value: "15000000" }
+                - { name: NO_TURBO, value: "1" }
+              securityContext:
+                privileged: true
+              resources:
+                requests: { cpu: 10m, memory: 8Mi }
+                limits: { cpu: 50m, memory: 16Mi }
+              volumeMounts:
+                - { name: scripts, mountPath: /scripts }
+          volumes:
+            - name: scripts
+              configMap:
+                name: egbp-power
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: egbp-power-day
+spec:
+  schedule: "0 7 * * *"
+  timeZone: America/Santo_Domingo
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      template:
+        spec:
+          restartPolicy: OnFailure
+          nodeSelector:
+            kubernetes.io/hostname: egbp
+          tolerations:
+            - operator: Exists
+          containers:
+            - name: set-power
+              image: busybox:1.36
+              command: ["/bin/sh", "/scripts/set-power.sh"]
+              env:
+                - { name: PL1_UW, value: "35000000" }
+                - { name: PL2_UW, value: "92000000" }
+                - { name: NO_TURBO, value: "0" }
+              securityContext:
+                privileged: true
+              resources:
+                requests: { cpu: 10m, memory: 8Mi }
+                limits: { cpu: 50m, memory: 16Mi }
+              volumeMounts:
+                - { name: scripts, mountPath: /scripts }
+          volumes:
+            - name: scripts
+              configMap:
+                name: egbp-power

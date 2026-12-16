@@ -1,0 +1,22 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: egbp-quiet-hours
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:Kakuhiry/homelab-charts.git
+    targetRevision: HEAD
+    path: egbp-quiet-hours
+    directory:
+      exclude: argo-application.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: egbp-quiet-hours
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
