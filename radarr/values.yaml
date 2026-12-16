@@ -105,20 +105,12 @@ autoscaling:
 #   fails with EXDEV and silently falls back to a full copy). Use
 #   /data/downloads + /data/<library> paths; qbittorrent keeps /downloads and
 #   is translated by a Remote Path Mapping (/downloads/ -> /data/downloads/).
-#   The separate downloads/<library> mounts below are kept only during the
-#   path migration and will be removed.
+#   Radarr/Sonarr root folders, import lists and the Remote Path Mapping
+#   were moved to /data/... on 2026-12-16; the old per-share mounts are gone.
 volumes:
   - name: config
     persistentVolumeClaim:
       claimName: radarr-config-pvc
-  - name: downloads
-    nfs:
-      server: 10.43.95.83
-      path: /downloads
-  - name: movies
-    nfs:
-      server: 10.43.95.83
-      path: /movies
   - name: media
     nfs:
       server: 10.43.95.83
@@ -127,10 +119,6 @@ volumes:
 volumeMounts:
   - name: config
     mountPath: /config
-  - name: downloads
-    mountPath: /downloads
-  - name: movies
-    mountPath: /movies
   - name: media
     mountPath: /data
 
