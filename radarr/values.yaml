@@ -99,6 +99,14 @@ autoscaling:
 #   is /movies, not /data/movies. Server addressed by ClusterIP, not DNS,
 #   since the in-tree nfs: volume type is mounted by kubelet in the node's
 #   host network namespace where cluster DNS doesn't resolve.)
+# - media (2026-12-16): the NFSv4 pseudo-root "/" (media-nfs /data), mounted
+#   once at /data so downloads and the library are on ONE mount and Radarr/
+#   Sonarr's copyUsingHardlinks actually hardlinks (a link across two mounts
+#   fails with EXDEV and silently falls back to a full copy). Use
+#   /data/downloads + /data/<library> paths; qbittorrent keeps /downloads and
+#   is translated by a Remote Path Mapping (/downloads/ -> /data/downloads/).
+#   The separate downloads/<library> mounts below are kept only during the
+#   path migration and will be removed.
 volumes:
   - name: config
     persistentVolumeClaim:
@@ -111,6 +119,10 @@ volumes:
     nfs:
       server: 10.43.95.83
       path: /movies
+  - name: media
+    nfs:
+      server: 10.43.95.83
+      path: /
 
 volumeMounts:
   - name: config
@@ -119,6 +131,8 @@ volumeMounts:
     mountPath: /downloads
   - name: movies
     mountPath: /movies
+  - name: media
+    mountPath: /data
 
 # Only config PVC is managed by this chart (Longhorn RWO)
 # Shared media PVCs are managed by media-storage chart
