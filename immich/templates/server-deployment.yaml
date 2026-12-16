@@ -6,13 +6,16 @@ metadata:
   labels:
     app: immich-server
 spec:
-  # No fixed replicas/strategy override -- HPA (server-hpa.yaml) owns replica
-  # count from here, and the default RollingUpdate strategy is fine now that
-  # /data lives on NFS (media-nfs's immich-uploads export, multi-attach
-  # capable) instead of the old Longhorn RWO PVC that used to force
-  # Recreate + a hard 1-replica ceiling. See postgres-deployment.yaml --
-  # Postgres itself is unaffected, still single-replica/Recreate/RWO, since
-  # only immich-server needs to scale.
+  # Single replica (2026-12-16): autoscaling is off (hpa.enabled: false in
+  # values.yaml). Immich runs its background job workers (thumbnails, video
+  # transcoding, metadata) in every server pod, so 9-10 replicas meant that
+  # many copies of the job workers -- mostly scheduled onto egbp, pegging its
+  # CPU/fans whenever the app was opened, plus ~1.25Gi requested per idle pod.
+  # Set hpa.enabled: true to hand replica count back to server-hpa.yaml (and
+  # restore the /spec/replicas ignoreDifferences in argo-application.yaml).
+  {{- if not .Values.hpa.enabled }}
+  replicas: {{ .Values.server.replicas }}
+  {{- end }}
   selector:
     matchLabels:
       app: immich-server
