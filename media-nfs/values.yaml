@@ -79,4 +79,4 @@ persistence:
   # against a volume prone to Remote I/O errors). Movies+tv already use
   # ~522GB, so 800Gi left almost no room; 1400Gi gives real headroom for
   # downloads churn/growth. egbo has >1TB free per NVMe, plenty of room.
-  size: 1400Gi
+  size: 1700Gi   # live PVC was expanded to 1700Gi; git must match or sync fails (PVCs can't shrink)

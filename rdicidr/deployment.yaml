@@ -33,11 +33,12 @@ spec:
           ports:
             - containerPort: 80
           resources:
+            # 7-day peak ~7 Mi per replica (audit 2026-12-17); was 500Mi each.
             requests:
-              memory: "500Mi"
-              cpu: "200m"
+              memory: "32Mi"
+              cpu: "20m"
             limits:
-              memory: "1Gi"
+              memory: "256Mi"
               cpu: "600m"
           livenessProbe:
             httpGet:

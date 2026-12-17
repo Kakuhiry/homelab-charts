@@ -107,3 +107,19 @@ loki:
 
   test:
     enabled: false
+
+  # Memcached caches. The chart defaults (chunks 8192 MB, results 1024 MB) are sized
+  # for production clusters; the pod's memory REQUEST is allocatedMemory x 1.2, so the
+  # defaults reserved ~9.6 Gi + ~1.2 Gi while real use was ~150 Mi and ~12 Mi (7-day peak,
+  # audit 2026-12-17). Homelab sizing:
+  chunksCache:
+    allocatedMemory: 256    # MB -> request ~307 Mi
+    allocatedCPU: 100m
+  resultsCache:
+    allocatedMemory: 64     # MB -> request ~77 Mi
+    allocatedCPU: 100m
+
+  # lokiCanary is a TOP-LEVEL key in chart v6+. The monitoring.lokiCanary key above is
+  # ignored by this chart version, which is why canary pods were still running.
+  lokiCanary:
+    enabled: false

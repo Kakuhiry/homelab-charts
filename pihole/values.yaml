@@ -39,3 +39,13 @@ persistence:
 
 # LoadBalancer IP for DNS (UDP/TCP port 53)
 dnsLoadBalancerIP: ""
+
+# 7-day peak working set was ~106 Mi (audit 2026-12-17). Before this, the live pod had
+# requests 1Gi / limits 7Gi set outside git, reserving 1 Gi on egbo (an 8 GB etcd node).
+resources:
+  requests:
+    cpu: 100m
+    memory: 160Mi
+  limits:
+    cpu: "1"
+    memory: 512Mi
