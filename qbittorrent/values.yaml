@@ -16,18 +16,35 @@ image:
   pullPolicy: IfNotPresent
   tag: "latest"
 
-# gluetun sidecar removed from deployment.yaml (2026-08-28, temporary --
-# no longer using a VPN in front of qbittorrent for now). Block below kept
-# only as a reference for re-enabling later; templates/protonvpn-wg.sops.yaml
-# (the WireGuard key secret) is also still in the repo, unreferenced.
-# gluetun:
-#   image: qmcgaw/gluetun:latest
-#   pullPolicy: IfNotPresent
-#   vpnProvider: protonvpn
-#   serverCountries: Netherlands
-#   firewallOutboundSubnets: "10.42.0.0/16,10.43.0.0/16"
-#   secretName: protonvpn-wg
-#   portForwardingUpCommand: "/bin/sh -c 'wget -O- -nv --retry-connrefused --post-data \"json={\\\"listen_port\\\":{{PORT}},\\\"random_port\\\":false,\\\"upnp\\\":false}\" http://127.0.0.1:8080/api/v2/app/setPreferences'"
+# gluetun VPN sidecar (ProtonVPN WireGuard). Credentials come from the
+# protonvpn-wg secret in templates/protonvpn-wg.sops.yaml.
+# Briefly removed 2026-08-28 (d3940cf) but kept running on the cluster
+# out-of-band; restored here so git matches what's deployed.
+gluetun:
+  enabled: true
+  image: qmcgaw/gluetun:latest
+  pullPolicy: IfNotPresent
+  vpnProvider: protonvpn
+  serverCountries: Netherlands
+  firewallOutboundSubnets: "10.42.0.0/16,10.43.0.0/16"
+  secretName: protonvpn-wg
+  healthPort: 9999
+  # Path MTU discovery fails through Proton (ICMP and TCP both blocked) and
+  # always falls back to 1320; setting it skips ~6s of discovery per connect.
+  wireguardMtu: 1320
+  portForwardingUpCommand: "/bin/sh -c 'wget -O- -nv --retry-connrefused --post-data \"json={\\\"listen_port\\\":{{PORT}},\\\"random_port\\\":false,\\\"upnp\\\":false}\" http://127.0.0.1:8080/api/v2/app/setPreferences'"
+  # Up to 5 minutes (30 x 10s) for the tunnel to come up before liveness
+  # checks start. gluetun restarts the VPN internally while it waits.
+  startupProbe:
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 30
+  # Once up, tolerate ~2.5 minutes of failed checks so a VPN reconnect
+  # (which gluetun handles itself) doesn't get the container killed.
+  livenessProbe:
+    periodSeconds: 30
+    timeoutSeconds: 5
+    failureThreshold: 5
 
 imagePullSecrets: []
 nameOverride: ""
@@ -71,17 +88,14 @@ env:
 ingress:
   enabled: true
 
-resources: {}
-  # We usually recommend not to specify default resources and to leave this as a conscious
-  # choice for the user. This also increases chances charts run on environments with little
-  # resources, such as Minikube. If you do want to specify resources, uncomment the following
-  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
-  # limits:
-  #   cpu: 100m
-  #   memory: 128Mi
-  # requests:
-  #   cpu: 100m
-  #   memory: 128Mi
+# qbittorrent container. Matches what was set on the cluster by hand; the
+# template didn't render resources before, so a sync would have dropped them.
+resources:
+  limits:
+    memory: 1536Mi
+  requests:
+    cpu: 50m
+    memory: 256Mi
 
 autoscaling:
   enabled: false

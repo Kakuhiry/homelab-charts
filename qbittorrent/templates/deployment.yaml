@@ -25,10 +25,79 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       containers:
-        # gluetun sidecar removed (2026-08-28, temporary -- no longer using
-        # a VPN in front of qbittorrent for now). protonvpn-wg.sops.yaml
-        # secret and .Values.gluetun block are left in place, unreferenced,
-        # so this is a quick revert if that changes back.
+        {{- if .Values.gluetun.enabled }}
+        # VPN sidecar: qbittorrent shares this pod's network namespace, so
+        # all of its traffic leaves through gluetun's WireGuard tunnel.
+        - name: gluetun
+          image: {{ .Values.gluetun.image | quote }}
+          imagePullPolicy: {{ .Values.gluetun.pullPolicy }}
+          securityContext:
+            capabilities:
+              add:
+                - NET_ADMIN
+          # A restarted gluetun container reuses the pod's network namespace,
+          # where the previous run's WireGuard policy rules (table 51820) are
+          # still present; clear them so the new tunnel can be set up.
+          # (Was only on the live deployment until now.)
+          lifecycle:
+            postStart:
+              exec:
+                command:
+                  - /bin/sh
+                  - -c
+                  - "(ip rule del table 51820; ip -6 rule del table 51820) || true"
+          env:
+            - name: VPN_SERVICE_PROVIDER
+              value: {{ .Values.gluetun.vpnProvider | quote }}
+            - name: VPN_TYPE
+              value: wireguard
+            - name: WIREGUARD_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.gluetun.secretName }}
+                  key: privateKey
+            - name: WIREGUARD_ADDRESSES
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.gluetun.secretName }}
+                  key: addresses
+            {{- with .Values.gluetun.wireguardMtu }}
+            - name: WIREGUARD_MTU
+              value: {{ . | quote }}
+            {{- end }}
+            - name: SERVER_COUNTRIES
+              value: {{ .Values.gluetun.serverCountries | quote }}
+            - name: VPN_PORT_FORWARDING
+              value: "on"
+            - name: FIREWALL_OUTBOUND_SUBNETS
+              value: {{ .Values.gluetun.firewallOutboundSubnets | quote }}
+            - name: HEALTH_SERVER_ADDRESS
+              value: ":{{ .Values.gluetun.healthPort }}"
+            - name: VPN_PORT_FORWARDING_UP_COMMAND
+              value: {{ .Values.gluetun.portForwardingUpCommand | quote }}
+          # gluetun retries a failed tunnel on its own, and on this cluster
+          # the first attempts often fail. The startup probe gives it time to
+          # connect; a tight liveness probe on its own used to SIGTERM it
+          # mid-connect, causing ~900 restarts in a week.
+          {{- with .Values.gluetun.startupProbe }}
+          startupProbe:
+            httpGet:
+              path: /
+              port: {{ $.Values.gluetun.healthPort }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.gluetun.livenessProbe }}
+          livenessProbe:
+            httpGet:
+              path: /
+              port: {{ $.Values.gluetun.healthPort }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: dev-tun
+              mountPath: /dev/net/tun
+        {{- end }}
+
         - name: {{ .Chart.Name }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default "latest" }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
@@ -36,6 +105,10 @@ spec:
             - name: http
               containerPort: {{ .Values.service.targetPort | default 8080 }}
               protocol: TCP
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- if .Values.env }}
           env:
             {{- range $key, $value := .Values.env }}
@@ -49,6 +122,11 @@ spec:
           {{- end }}
 
       volumes:
+        {{- if .Values.gluetun.enabled }}
+        - name: dev-tun
+          hostPath:
+            path: /dev/net/tun
+        {{- end }}
         {{- with .Values.volumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
