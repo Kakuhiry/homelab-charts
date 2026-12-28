@@ -36,6 +36,15 @@ service:
     traefik.ingress.kubernetes.io/service.sticky.cookie: "true"
     traefik.ingress.kubernetes.io/service.sticky.cookie.name: jellyfin-session
     traefik.ingress.kubernetes.io/service.sticky.cookie.secure: "true"
+    # Also expose Jellyfin directly on the tailnet as http://jellyfin
+    # (MagicDNS), same mechanism as pihole's chart. jellyfin.gbklabs.com
+    # sits behind Cloudflare Access (Google login), which native TV apps
+    # (TCL / Android TV Jellyfin client) can't complete -- they only speak
+    # Jellyfin's own auth. Devices on the tailnet skip Cloudflare entirely
+    # and still log in with their Jellyfin user. Goes through the slashfix
+    # relay like everything else on this Service, which is harmless here.
+    tailscale.com/expose: "true"
+    tailscale.com/hostname: jellyfin
 
 ingress:
   enabled: true
